@@ -11,6 +11,9 @@ license = {file = "LICENSE"}
 readme = "README.md"
 dependencies = []
 
+[project.optional-dependencies]
+logic2 = ["logic2-automation>=1.0.7,<2"]
+
 [project.scripts]
 turnscope = "turnscope.__main__:main"
 
