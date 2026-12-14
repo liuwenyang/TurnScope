@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+captures/
+*.csv
+*.bin
+*.sal
+*.sr
+*.json
+*.html
+!turnscope/report.html
+.env
