@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>TurnScope · UART report</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f0f4f7;color:#152943;font:15px system-ui,sans-serif}
+main{width:min(1260px,94%);margin:auto;padding-bottom:45px}
+header,.bar,nav,.tags{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{padding:24px 0 19px;border-bottom:1px solid #d5dfe7}
+strong{font-size:23px;letter-spacing:-.8px}header small{margin-left:auto}
+small,.muted{color:#526780}small{font-size:12px;font-weight:600;letter-spacing:.6px}
+h1{font-size:clamp(24px,3vw,34px);letter-spacing:-1px;margin:26px 0 18px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px}
+article,section,aside{background:white;border:1px solid #dbe3eb;border-radius:13px;overflow:hidden}
+article{padding:17px 20px}b{display:block;font-size:28px;margin-top:6px;font-weight:620;letter-spacing:-.8px}
+.layout{display:grid;grid-template-columns:268px minmax(0,1fr);gap:18px}
+nav,.bar{padding:15px 18px;justify-content:space-between}
+button,select{background:white;color:#213952;border:1px solid #cdd9e5;border-radius:7px;padding:7px 10px;cursor:pointer;font:inherit;font-size:13px}
+button:hover,select:hover{background:#edf4f8}button[aria-pressed=true]{background:#16354e;color:#fff}
+#list{max-height:470px;overflow:auto}#list button{width:100%;border:0;border-top:1px solid #e7edf3;display:flex;gap:10px;align-items:center;border-radius:0;text-align:left;padding:14px 16px;font-size:14px}
+#list button[aria-current=true]{background:#e3f2f3;box-shadow:inset 4px 0 #087f81}
+.dot{background:#079b80;width:8px;height:8px;border-radius:50%}.bad{background:#df6735}
+.right{margin-left:auto}.mono,code{font:14px ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums}
+#plot{background:#102539;overflow:auto}#plot svg{display:block;width:100%;min-width:660px}
+.tags{padding:12px 18px;gap:8px}.chip{padding:5px 9px;border-radius:6px;font-size:13px;background:#e4f6ef;color:#006553}.alert{background:#fff0e4;color:#a14112}
+.packet{display:flex;gap:18px;padding:13px 18px;border-top:1px solid #e5ebf1;line-height:1.6}
+.packet small{min-width:62px}.packet code{overflow-wrap:anywhere;white-space:pre-wrap;line-height:1.6}
+footer{font-size:13px;line-height:1.7;margin-top:16px}#context{font-size:13px;color:#0b6a72;background:#dceff0;padding:5px 10px;border-radius:5px}
+@media(max-width:800px){.grid{grid-template-columns:repeat(2,1fr)}.layout{grid-template-columns:1fr}#list{max-height:145px}article{padding:12px}b{font-size:23px}}
+</style>
+<main>
+<header><svg width="34" height="34" viewBox="0 0 34 34"><rect width="34" height="34" rx="9" fill="#087f81"/><path d="M4 21H10V10H17V24H24V14H30" stroke="white" stroke-width="2.4" fill="none"/></svg><strong>TurnScope</strong><span id="context"></span><small id="meta"></small></header>
+<h1>Half-duplex timing</h1>
+<div class="grid">
+<article><small>EXCHANGES</small><b id="count"></b></article>
+<article><small>FLAGGED</small><b id="flag"></b></article>
+<article><small>MAX EN DELAY</small><b id="max"></b></article>
+<article><small>MIN RX MARGIN</small><b id="min"></b></article>
+</div>
+<div class="layout">
+<aside><nav>Exchange<select id="filter" aria-label="Filter exchanges"><option>All</option><option>Flagged</option></select></nav><div id="list"></div></aside>
+<section><div class="bar"><span id="selected"></span><div><button id="edge">Turnaround</button> <button id="full">Full frame</button></div></div>
+<div id="plot"></div><div class="tags" id="tags"></div>
+<div class="packet"><small id="nt"></small><code id="tx"></code></div>
+<div class="packet"><small id="nr"></small><code id="rx"></code></div>
+</section></div>
+<footer class="muted">Time zero estimates the end of the last TX stop bit. EN high = transmit. RX margin runs from EN falling to the first observed RX start bit. Missing bytes can inflate this margin. A clean UART decode alone cannot prove packet completeness.</footer>
+</main>
+<script>
+const data=/*REPORT_DATA*/;
+const el=id=>document.getElementById(id), rows=data.cases, fmt=v=>v==null?'—':v.toFixed(2)+' µs';
+const set=(id,value)=>el(id).textContent=value;
+const flagged=rows.filter(c=>c.issues.length);
+set('context',data.synthetic?'Synthetic demo':'Offline capture');
+set('meta',data.baud+' baud   /   8N1   /   '+data.protocol.toUpperCase());
+set('count',rows.length);set('flag',flagged.length);
+if(flagged.length)el('flag').style.color='#bc4a17';
+for(const [id,k,f] of [['max','en_us',Math.max],['min','margin_us',Math.min]]){
+ const values=rows.map(c=>c[k]).filter(Number.isFinite);
+ set(id,fmt(values.length?values.reduce((a,b)=>f(a,b)):null));
+}
+let active=rows[0],wide=false;
+const idx=c=>'#'+String(c.index).padStart(3,'0');
+function list(){
+ const filtered=el('filter').selectedIndex?flagged:rows;
+ el('list').replaceChildren();
+ if(!filtered.length)set('list','No flagged exchanges');
+ if(filtered.length&&!filtered.includes(active))active=filtered[0];
+ for(const c of filtered){
+  const b=document.createElement('button');b.id='row'+c.index;
+  b.innerHTML='<span class="dot '+(c.issues.length?'bad':'')+'"></span><span class="mono">'+idx(c)+'</span><span class="right mono">'+fmt(c.en_us)+'</span>';
+  b.onclick=()=>{active=c;render()};el('list').append(b);
+ }
+ render();
+}
+function render(){
+ const c=active, bit=1e6/data.baud, end=c.end_us;
+ document.querySelectorAll('#list button').forEach(b=>b.setAttribute('aria-current',b.id==='row'+c.index));
+ set('selected',idx(c)+'   ·   '+c.time_s.toFixed(6)+' s');
+ el('edge').setAttribute('aria-pressed',!wide);el('full').setAttribute('aria-pressed',wide);
+ const first=c.traces[0][0][0], last=c.starts[1].at(-1);
+ const lo=wide?first-2*bit:Math.max(first-2*bit,-23*bit);
+ const hi=wide?Math.min(end,Math.max(c.en_us||0,last==null?0:last+10*bit)+5*bit):
+ Math.min(end,Math.max(32*bit,(c.en_us||0)+10*bit,(c.starts[1][0]||0)+20*bit));
+ const x=t=>72+810*(t-lo)/(hi-lo);
+ let svg='<svg viewBox="0 0 910 312" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="TX, EN and RX timing in microseconds" font-family="Consolas,monospace" font-size="13">';
+ const line=(p,color,width=1)=>'<path d="'+p+'" fill="none" stroke="'+color+'" stroke-width="'+width+'"/>';
+ const label=(u,v,s,col='#a7bfd4')=>'<text x="'+u+'" y="'+v+'" fill="'+col+'" text-anchor="middle">'+s+'</text>';
+ const step=10**Math.floor(Math.log10((hi-lo)/7)), inc=[1,2,5,10].find(a=>a*step>=(hi-lo)/10)*step;
+ for(let t=Math.ceil(lo/inc)*inc;t<hi;t+=inc){
+  svg+=line('M'+x(t)+' 32V277','#284259')+label(x(t),296,+t.toPrecision(5));
+ }
+ if(c.en_us!=null)svg+='<rect x="'+x(Math.min(0,c.en_us))+'" y="32" width="'+Math.abs(x(c.en_us)-x(0))+'" height="245" fill="#ffce71" opacity=".13"/>'+line('M'+x(0)+' 25V277','#d4dfea');
+ svg+=label(34,296,'µs');
+ [0,2,1].forEach((id,j)=>{
+  const color=['#6bd1ff','#ffc474','#62e2bc'][j],y=94+j*85;
+  svg+=label(33,y-16,['TX','EN','RX'][j],color);
+  const a=c.traces[id]; let state=id===2?0:a[0][1], p='';
+  for(const [t,v] of a){
+   if(t<=lo){state=v;continue}if(t>hi)break;
+   if(!p)p='M72 '+(y-36*state);
+   p+='H'+x(t)+'V'+(y-36*v);state=v;
+  }
+  svg+=line((p||'M72 '+(y-36*state))+'H882',color,2);
+  if(id===2){svg+=label(478,y-52,'EN delay  '+fmt(c.en_us)+'    /    RX margin  '+fmt(c.margin_us),color);return}
+  const bytes=(id?c.rx:c.tx).split(' ');
+  if(x(10*bit)-x(0)>24)c.starts[id].forEach((t,i)=>{
+   if(t+5*bit>=lo&&t+5*bit<=hi)svg+=label(x(t+5*bit),y-49,bytes[i],color);
+  });
+ });
+ el('plot').innerHTML=svg+'</svg>';
+ el('tags').replaceChildren();
+ for(const s of c.issues.length?c.issues:['Checks passed']){
+  const tag=document.createElement('span');tag.className='chip'+(c.issues.length?' alert':'');tag.textContent=s;el('tags').append(tag);
+ }
+ set('nt','TX · '+c.starts[0].length);set('nr','RX · '+c.starts[1].length);set('tx',c.tx||'—');set('rx',c.rx||'—');
+}
+el('filter').onchange=list;el('edge').onclick=()=>{wide=false;render()};el('full').onclick=()=>{wide=true;render()};list();
+</script>
+</html>
