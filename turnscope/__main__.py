@@ -10,7 +10,7 @@ import time
 
 from .core import analyze, csv_rows, binary_rows
 from .demo import generate
-from .protocols import CHECKS
+from .protocols import CHECKS, describe
 
 
 def logic2_capture(out, rate, seconds, trigger):
@@ -118,6 +118,8 @@ def main(argv=None):
                 csv_rows(path, tuple(c + 1 for c in channels)))
         report = analyze(rows, args.baud, CHECKS[protocol], args.min_margin)
         report.update(protocol=protocol, synthetic=args.source == "demo")
+        for case in report["cases"]:
+            case["description"] = describe(protocol, bytes.fromhex(case["tx"]))
         text = json.dumps(report, ensure_ascii=True, allow_nan=False)
         template = Path(__file__).with_name("report.html").read_text(encoding="utf8")
         html = template.replace("/*REPORT_DATA*/", text.replace("<", r"\u003c"))

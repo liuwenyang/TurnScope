@@ -8,7 +8,7 @@ from unittest.mock import MagicMock, patch
 from turnscope.__main__ import main
 from turnscope.core import analyze, binary_rows, csv_rows
 from turnscope.demo import generate
-from turnscope.protocols import demo_check, modbus_check, modbus_crc
+from turnscope.protocols import demo_check, describe, modbus_check, modbus_crc
 
 
 class DecodeTests(unittest.TestCase):
@@ -48,6 +48,8 @@ class DecodeTests(unittest.TestCase):
     def test_modbus(self):
         tx = bytes.fromhex("01 03 00 00 00 0A C5 CD")
         self.assertEqual(modbus_crc(tx), 0)
+        self.assertIn("Read holding registers", describe("modbus", tx))
+        self.assertIn("count 10", describe("modbus", tx))
         rx = bytes.fromhex("01 03 02 00 2A")
         rx += modbus_crc(rx).to_bytes(2, "little")
         self.assertEqual(modbus_check(tx, rx), [])

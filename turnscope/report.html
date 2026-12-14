@@ -42,7 +42,7 @@ footer{font-size:13px;line-height:1.7;margin-top:16px}#context{font-size:13px;co
 <div class="layout">
 <aside><nav>Exchange<select id="filter" aria-label="Filter exchanges"><option>All</option><option>Flagged</option></select></nav><div id="list"></div></aside>
 <section><div class="bar"><span id="selected"></span><div><button id="edge">Turnaround</button> <button id="full">Full frame</button></div></div>
-<div id="plot"></div><div class="tags" id="tags"></div>
+<div id="plot"></div><div class="tags"><span id="description" class="muted"></span><span class="tags" id="tags" style="padding:0"></span></div>
 <div class="packet"><small id="nt"></small><code id="tx"></code></div>
 <div class="packet"><small id="nr"></small><code id="rx"></code></div>
 </section></div>
@@ -111,6 +111,7 @@ function render(){
   });
  });
  el('plot').innerHTML=svg+'</svg>';
+ set('description',c.description);
  el('tags').replaceChildren();
  for(const s of c.issues.length?c.issues:['Checks passed']){
   const tag=document.createElement('span');tag.className='chip'+(c.issues.length?' alert':'');tag.textContent=s;el('tags').append(tag);

@@ -42,3 +42,19 @@ def modbus_check(tx, rx):
 
 
 CHECKS = {"uart": None, "demo": demo_check, "modbus": modbus_check}
+
+
+def describe(protocol, request):
+    """Human-readable request labels for the report, never used for validation."""
+    if protocol == "demo" and len(request) == 4:
+        return f"Demo · sequence {request[1]} · value {request[2]}"
+    if protocol == "modbus" and len(request) >= 2:
+        names = {1: "Read coils", 2: "Read discrete inputs", 3: "Read holding registers",
+                 4: "Read input registers", 5: "Write single coil", 6: "Write single register",
+                 15: "Write multiple coils", 16: "Write multiple registers"}
+        func = request[1]
+        text = f"Unit {request[0]} · 0x{func:02X} {names.get(func, 'Function')}"
+        if func in (1, 2, 3, 4) and len(request) == 8:
+            text += f" · offset {int.from_bytes(request[2:4], 'big')} · count {int.from_bytes(request[4:6], 'big')}"
+        return text
+    return "UART · 8N1"
